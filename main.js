@@ -11,7 +11,36 @@
 // guest workspace flag anyway.
 
 const HARNESS_ID = 'fx';
-const MODES = ['auto', 'ask', 'full-access'];
+// Cindy only accepts its own permission-tier ids in a published entry
+// (default / acceptEdits / auto / plan); anything else is filtered out.
+// Map fx's native ACP modes onto them: ask is Cindy's per-action confirm
+// tier (default), and full-access has no published equivalent because Cindy
+// appends its own full-access tier to the menu.
+const FX_MODE_TO_CINDY = {
+  auto: 'auto',
+  ask: 'default',
+  default: 'default',
+  'accept-edits': 'acceptEdits',
+  acceptEdits: 'acceptEdits',
+  plan: 'plan',
+};
+const FALLBACK_MODES = ['default', 'auto'];
+
+function mapFxModes(nativeModes, currentModeNative) {
+  const mapped = [];
+  if (Array.isArray(nativeModes)) {
+    for (const m of nativeModes) {
+      const cindyId = FX_MODE_TO_CINDY[m];
+      if (cindyId && !mapped.includes(cindyId)) mapped.push(cindyId);
+    }
+  }
+  const modes = mapped.length ? mapped : FALLBACK_MODES.slice();
+  const currentMapped = FX_MODE_TO_CINDY[currentModeNative];
+  const defaultMode = modes.includes(currentMapped)
+    ? currentMapped
+    : (modes.includes('auto') ? 'auto' : modes[0]);
+  return { modes, defaultMode };
+}
 const INSTALL_CMD = 'curl -fsSL https://fx.sh/setup.sh | bash';
 const CHANNEL_NAME = 'fx-harness';
 
@@ -61,9 +90,11 @@ async function fetchUsage() {
   }
 }
 
-function buildEntry(detect, models) {
+function buildEntry(detect, models, modesInfo) {
   const installed = !!(detect && detect.installed && !detect.detectError);
-  const entry = { id: HARNESS_ID, available: installed, modes: MODES.slice(), accounts: { methods: [] } };
+  const info = modesInfo || mapFxModes(null, null);
+  const entry = { id: HARNESS_ID, available: installed, modes: info.modes.slice(), accounts: { methods: [] } };
+  if (info.defaultMode) entry.defaultMode = info.defaultMode;
   if (installed) {
     if (detect.version) entry.version = String(detect.version).slice(0, 64);
     entry.models = Array.isArray(models) ? models : [];
@@ -80,7 +111,11 @@ async function putHarnesses(entry) {
   try {
     const res = await fetch('/harnesses', { method: 'PUT', body: JSON.stringify({ harnesses: [entry] }) });
     if (res.status === 404 || res.status === 403) return; // old Cindy / manifest does not declare it: ignore silently
-    if (!res.ok) log('PUT /harnesses -> HTTP', res.status);
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.text()).slice(0, 300); } catch {}
+      log('PUT /harnesses -> HTTP', res.status, detail);
+    }
   } catch (e) {
     log('PUT /harnesses failed:', messageOf(e));
   }
@@ -99,16 +134,18 @@ async function refresh() {
       const detect = await runDetect();
       const installed = !!(detect && detect.installed && !detect.detectError);
       let models = [];
+      let modesInfo = mapFxModes(null, null);
       if (installed) {
         try {
           const probe = await rpc('probeModels', {}, 60000);
           models = (probe && Array.isArray(probe.models)) ? probe.models : [];
+          modesInfo = mapFxModes(probe && probe.modes, probe && probe.currentMode);
         } catch (e) {
           log('probeModels failed:', messageOf(e));
         }
       }
       if (!detect || !detect.detectError) {
-        await putHarnesses(buildEntry(detect, models));
+        await putHarnesses(buildEntry(detect, models, modesInfo));
       }
       const account = installed ? await fetchAccount() : null;
       const usage = await fetchUsage();

@@ -5,7 +5,7 @@
   "name": "fx",
   "description": "Run Cindy tasks with the locally installed fx agent (ACP passthrough, uses your fx provider quota)",
   "whenToUse": "Use when Cindy tasks should run through the locally installed fx CLI (fx acp), spending fx provider quota (Vercel AI Gateway, Codex, Grok, Google, or a configured OpenAI-compatible connection) instead of Cindy AI credits; also for using fx models in coding tasks",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": "assets/icon.png",
   "readme": {
     "en": "README.md"

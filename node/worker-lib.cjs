@@ -10,7 +10,9 @@ const os = require('node:os');
 const path = require('node:path');
 
 const DEFAULT_MODES = ['auto', 'ask', 'full-access'];
-const MAX_MODELS = 1000;
+// Cindy accepts at most 200 models per harness entry; publishing more
+// rejects the whole PUT /harnesses request, so cap at the host limit.
+const MAX_MODELS = 200;
 const MAX_TEXT = 200;
 
 function clampText(value, max) {
@@ -184,7 +186,7 @@ function parseSessionNewResult(result) {
   const pushModel = (id, name, description) => {
     if (typeof id !== 'string' || !id || seen.has(id)) return;
     seen.add(id);
-    const entry = { id: id.slice(0, 256), name: clampText(name) || id.slice(0, 256) };
+    const entry = { id: id.slice(0, 256), name: clampText(name) || id.slice(0, 200) };
     const desc = clampText(description);
     if (desc) entry.description = desc;
     models.push(entry);
@@ -214,7 +216,22 @@ function parseSessionNewResult(result) {
   }
   if (modes.length === 0) modes = DEFAULT_MODES.slice();
 
-  return { models: models.slice(0, MAX_MODELS), modes: modes.slice(0, 50) };
+  // Keep the session's current model first so the 200-model publish cap can
+  // never drop the model the user is actually running.
+  const currentValue = modelOption && typeof modelOption.currentValue === 'string'
+    ? modelOption.currentValue
+    : null;
+  let ordered = models;
+  if (currentValue) {
+    const idx = models.findIndex((m) => m.id === currentValue);
+    if (idx > 0) ordered = [models[idx], ...models.slice(0, idx), ...models.slice(idx + 1)];
+  }
+
+  const currentMode = res.modes && typeof res.modes.currentModeId === 'string'
+    ? res.modes.currentModeId
+    : (modeOption && typeof modeOption.currentValue === 'string' ? modeOption.currentValue : null);
+
+  return { models: ordered.slice(0, MAX_MODELS), modes: modes.slice(0, 50), currentMode };
 }
 
 // ---- Usage mapping ----
