@@ -1,0 +1,106 @@
+# cindy-fx-plugin
+
+A Cindy plugin that runs tasks with the locally installed [fx](https://github.com/vercel-labs/fx) agent as the execution engine (ACP passthrough).
+
+When enabled, Cindy tasks are executed by the local fx binary, consuming **your fx provider quota instead of Cindy AI credits**, and can use the models your fx configuration exposes (Vercel AI Gateway, a ChatGPT or Grok subscription, Google, or an OpenAI-compatible custom connection such as Ollama/OpenRouter).
+
+- Repository: https://github.com/isaced/cindy-fx-plugin
+- Releases: https://github.com/isaced/cindy-fx-plugin/releases
+- fx upstream: https://github.com/vercel-labs/fx · ACP docs: https://fx.sh/docs/using-fx/acp
+
+This plugin is not affiliated with Vercel Labs or the fx project.
+
+## Requirements
+
+| Dependency | Notes |
+|---|---|
+| Cindy | ≥ 0.1.155 |
+| fx | `curl -fsSL https://fx.sh/setup.sh \| bash` (installs `~/.local/bin/fx`; macOS/Linux, x86_64/arm64), then sign in with `fx login` in a terminal |
+| Node.js | ≥ 18, only to run this plugin's worker/bridge scripts (Cindy finds a runtime for them). The fx binary itself is native and needs no runtime |
+
+## Install
+
+1. Install fx and sign in (see above). Verify with `fx status --json` that `auth` is not `"missing"`.
+2. Download `fx-x.y.z.cindy` from [Releases](https://github.com/isaced/cindy-fx-plugin/releases) and install it in Cindy, or package it from source (see [Development](#development)).
+3. Open the plugin settings page to confirm the engine is detected, shows the fx path/version, and lists models. Account, usage, and model toggles are managed under **Cindy → Settings → Model Providers → fx**.
+
+## How it works
+
+The plugin implements no model logic. It does three things:
+
+1. **Engine discovery and state publishing** (`main.js`): on startup and on harness-refresh events, it detects the local fx binary, probes available models, and publishes engine state to Cindy via `PUT /harnesses`.
+2. **ACP byte-stream forwarding** (`fx-acp.cjs`): for each task it locates `fx`, spawns `fx acp`, and forwards the ACP JSON-RPC stream between stdin/stdout line by line. Lines pass through byte-identical, except error responses matching a known class, which get `error.data._meta.cindy` classification metadata injected. Exit sequencing drains stdout before exiting so the last message is not lost.
+3. **Node worker** (`node/worker.cjs`): JSON-RPC handlers for `detect` (binary + version + sign-in state via `fx --version` / `fx status --json`), `probeModels` (a throwaway `fx acp` session whose `configOptions` model/mode lists are read back), `accountStatus`, `usage` (mapped from `fx usage --json`), and `echo`.
+
+```
+Cindy ──stdin/stdout──> fx-acp.cjs ──spawn──> fx acp ──> your fx provider
+```
+
+Because fx already presents tool calls unwrapped on ACP (real `name`, descriptive `title`, top-level `rawInput`, `_meta.fx.toolCall.mcp` for MCP tools), the bridge needs no tool-call rewriting — unlike CLIs that wrap MCP calls in a generic meta-tool.
+
+## Configuration
+
+Optional environment variables (inherited by the spawned fx process):
+
+| Variable | Meaning |
+|---|---|
+| `FX_PATH` | Path to the fx binary, or to a directory containing `fx` (a leading `~/` is expanded) |
+| `FX_HOME` | fx profile directory. Normally set for you by Cindy's `--cindy-account-dir`; do not point it at your home directory (fx refuses `FX_HOME=$HOME`) |
+| `AI_GATEWAY_API_KEY`, `VERCEL_OIDC_TOKEN`, `FX_MODEL`, … | Any fx environment setting passes through untouched |
+
+fx binary lookup order: `FX_PATH` → `PATH` → `~/.local/bin/fx`, `~/.fx/bin/fx`, `/usr/local/bin/fx`, `/opt/homebrew/bin/fx`.
+
+Sign-in state is identity-light by design: `fx status --json` exposes no email/name, so the account row shows the team, connected provider(s), or auth source label reported by fx.
+
+### Modes
+
+The harness publishes fx's own ACP permission modes:
+
+| Cindy mode | fx meaning |
+|---|---|
+| `auto` | Routine work runs without asking; other actions go through fx's automatic safety review |
+| `ask` | Ask for approval before actions that need permission |
+| `full-access` | Run without fx permission checks |
+
+A mode change made in fx is saved to `~/.fx/settings.json` by fx itself, so it also affects later terminal sessions.
+
+### Usage
+
+Usage is mapped from `fx usage --json` when fx reports something Cindy's snapshot can represent: an AI Gateway budget window, Codex limit windows, or a Grok allowance window (plus prepaid USD credits as a balance). Providers that report none of these (including most custom connections) show no usage row. Probes are throttled (5-minute active / 60-minute idle cache) and never throw.
+
+## Limitations
+
+- **Same-account remote workspaces are not supported.** `fx acp` has no option to disable fx's built-in tools, so fx would read/write files on *this* computer instead of the remote workspace. The harness therefore does not advertise `remoteWorkspace`, and the bridge fails closed (exit 1) if Cindy passes `--cindy-remote-workspace`.
+- **Cross-account guest workspaces are not supported** in v1: `--cindy-guest-workspace` also fails closed.
+- **ACP passthrough:** apart from error-classification injection (`usage-limit` / `auth-required` / `overloaded` in `error.data._meta.cindy`), messages are forwarded untouched, so anything `fx acp` itself does not support is likewise unsupported here. One `fx acp` connection serves one session at a time (an fx limitation), which matches one Cindy task per process.
+
+## Development
+
+Run the tests (no network, no fx quota needed — a fake `fx` binary is used):
+
+```bash
+node --test tests/
+```
+
+Package a release artifact (`.cindy` is a zip; output lands in `release/`):
+
+```bash
+./scripts/package.sh   # writes release/fx-<version>.cindy, version read from ghost.json
+```
+
+Release convention: packaged `.cindy` files are **not committed** (`release/` and `*.cindy` are gitignored). To release: bump `version` in `ghost.json` → run `scripts/package.sh` → commit and push → tag `v<version>` and push → upload `release/fx-<version>.cindy` to the GitHub Release.
+
+```
+ghost.json        Plugin manifest (harness declaration, Node worker config, icon)
+assets/icon.png   Plugin icon (original "fx" lettermark created for this plugin; not the official fx logo)
+main.js           Brain: CLI detection, model probing, state publishing (browser sandbox)
+fx-acp.cjs        ACP entry: locate fx, spawn `fx acp`, forward the stream (with error classification)
+node/worker.cjs   Node worker (detect / probeModels / usage / accountStatus / echo RPCs)
+settings.html/js  Settings page: status display and manual refresh
+tests/            node:test suites (bridge, worker RPC, usage/account mapping)
+scripts/package.sh  Build release/fx-<version>.cindy
+```
+
+## License
+
+MIT. The fx agent itself is a separate Apache-2.0 project (https://github.com/vercel-labs/fx).

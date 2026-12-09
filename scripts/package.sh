@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Package fx-<version>.cindy (a zip) into release/, version taken from ghost.json.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+VERSION="$(python3 -c "import json; print(json.load(open('ghost.json'))['version'])")"
+OUT="release/fx-${VERSION}.cindy"
+mkdir -p release
+
+python3 - "$OUT" <<'PY'
+import sys, zipfile
+
+files = [
+    'ghost.json',
+    'main.js',
+    'fx-acp.cjs',
+    'settings.html',
+    'settings.js',
+    'node/worker.cjs',
+    'README.md',
+    'LICENSE',
+    'assets/icon.png',
+]
+with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
+    for name in files:
+        z.write(name)
+PY
+
+echo "wrote $OUT"
