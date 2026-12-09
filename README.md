@@ -37,6 +37,8 @@ This plugin is not affiliated with Vercel Labs or the fx project.
 
 To update, install the newer `.cindy` over the old one. After an update the plugin brain may be off until woken — open the settings page once if the model list looks stale (see [Troubleshooting](#troubleshooting)).
 
+> **Upgrading from 1.0.x:** the plugin id changed from `fx` to `fx-acp` (the official naming convention for ACP harness plugins), so Cindy treats 1.1.0+ as a new plugin. Install it, confirm it works, then remove the old `fx` plugin.
+
 ## How it works
 
 The plugin implements no model logic. It does three things:
@@ -58,13 +60,12 @@ Because fx already presents tool calls unwrapped on ACP (real `name`, descriptiv
 
 ## Configuration
 
-Optional environment variables (inherited by the spawned fx process):
+The plugin does not inherit the full host environment. fx reads its own profile (`~/.fx`) and credentials, which is how sign-in normally reaches it. The variables below are honored when present in the plugin's environment:
 
 | Variable | Meaning |
 |---|---|
 | `FX_PATH` | Path to the fx binary, or to a directory containing `fx` (a leading `~/` is expanded) |
 | `FX_HOME` | fx profile directory. Normally set for you by Cindy's `--cindy-account-dir`; do not point it at your home directory (fx refuses `FX_HOME=$HOME`) |
-| `AI_GATEWAY_API_KEY`, `VERCEL_OIDC_TOKEN`, `FX_MODEL`, … | Any fx environment setting passes through untouched |
 
 fx binary lookup order: `FX_PATH` → `PATH` → `~/.local/bin/fx`, `~/.fx/bin/fx`, `/usr/local/bin/fx`, `/opt/homebrew/bin/fx`.
 
@@ -125,17 +126,21 @@ Package a release artifact (`.cindy` is a zip; output lands in `release/`):
 Release convention: packaged `.cindy` files are **not committed** (`release/` and `*.cindy` are gitignored). Releases are automated by [`.github/workflows/release.yml`](.github/workflows/release.yml): bump `version` in `ghost.json` → sanity-check locally with `./scripts/package.sh` and `node --test tests/` → commit and push → tag `v<version>` (must match `ghost.json`) and push the tag. The workflow verifies the tag/version match, rebuilds the package, checks its contents, and publishes a GitHub Release with `fx-<version>.cindy` attached (release notes generated from commits).
 
 ```
-ghost.json           Plugin manifest (harness declaration, Node worker config, icon)
-assets/icon.png      Plugin icon (original "fx" lettermark created for this plugin; not the official fx logo)
+ghost.json           Plugin manifest (id fx-acp, harness declaration, locales, icon)
+icon.png             Plugin icon (original "fx" lettermark created for this plugin; not the official fx logo)
+locales/             en / zh-CN / ja / ko manifest strings (name, description, whenToUse, tool descriptions)
+provisioning.json    Official-repo provisioning entry (opt-in audience for fx-acp)
 main.js              Brain: CLI detection, model probing, state publishing (browser sandbox)
 fx-acp.cjs           ACP entry: locate fx, spawn `fx acp`, forward the stream
 fx-acp-lib.cjs       Bridge helpers (fx location, error classification, steering, arg parsing); side-effect free
 node/worker.cjs      Node worker (detect / probeModels / usage / accountStatus / echo RPCs)
 node/worker-lib.cjs  Worker helpers (fx location, status/usage mapping, probe parsing, efforts); side-effect free
 settings.html/js     Settings page: status display and manual refresh
-tests/               node:test suites (bridge, worker RPC, usage/account mapping, bootstrap loading)
+tests/               node:test suites (bridge, worker RPC, usage/account mapping, bootstrap loading, manifest readiness)
 scripts/package.sh   Build release/fx-<version>.cindy
 ```
+
+The plugin is prepared to the standards of [makecindy/cindy-official-plugins](https://github.com/makecindy/cindy-official-plugins) (four complete locales, opt-in provisioning entry, manifest-contract clean), so it can be contributed there as the `fx-acp/` directory. Two adaptations apply only to that submission: omit this repository's `LICENSE` when copying the directory in (the official packaging injects the repository Apache-2.0 `LICENSE`/`NOTICE`, and the contract rejects plugin-local copies), and sign PR commits off with DCO (`git commit -s`).
 
 ## License
 
