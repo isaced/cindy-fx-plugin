@@ -50,7 +50,8 @@ jobs:
           required = {
               "ghost.json", "main.js", "fx-acp.cjs", "fx-acp-lib.cjs",
               "settings.html", "settings.js", "node/worker.cjs", "node/worker-lib.cjs",
-              "README.md", "LICENSE", "assets/icon.png",
+              "README.md", "README.zh-CN.md", "LICENSE", "icon.png",
+              "locales/en.json", "locales/zh-CN.json", "locales/ja.json", "locales/ko.json",
           }
           missing = required - set(z.namelist())
           assert not missing, f"missing entries: {sorted(missing)}"
