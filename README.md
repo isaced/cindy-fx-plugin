@@ -54,15 +54,19 @@ Sign-in state is identity-light by design: `fx status --json` exposes no email/n
 
 ### Modes
 
-The harness publishes fx's own ACP permission modes:
+Cindy only accepts its own permission-tier ids (`default` / `acceptEdits` / `auto` / `plan`) in a published harness entry, so the brain maps fx's native ACP modes onto them:
 
-| Cindy mode | fx meaning |
+| fx mode | Published as |
 |---|---|
-| `auto` | Routine work runs without asking; other actions go through fx's automatic safety review |
-| `ask` | Ask for approval before actions that need permission |
-| `full-access` | Run without fx permission checks |
+| `ask` | `default` (per-action confirmation) |
+| `auto` | `auto` (routine work runs without asking; other actions go through fx's automatic safety review) |
+| `full-access` | — (not published; Cindy appends its own full-access tier to the menu) |
 
 A mode change made in fx is saved to `~/.fx/settings.json` by fx itself, so it also affects later terminal sessions.
+
+### Models
+
+Model probing reads fx's `session/new` `configOptions`. Cindy accepts at most 200 models in a published entry — publishing more rejects the whole entry — so the probe caps the list at 200 and keeps the session's current model first. (A default AI Gateway setup can advertise ~274 models in fx; the first 200 in fx's order are published.)
 
 ### Usage
 
