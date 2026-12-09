@@ -1,7 +1,7 @@
 {
-  "//": "Official-repo provisioning entry for fx-acp. The plugin is opt-in (users choose it in the marketplace) because it needs the user's own fx provider account. When contributing to makecindy/cindy-official-plugins, merge ghosts.fx-acp into that repository's provisioning.json.",
+  "//": "Official-repo provisioning entry for fx. The plugin is opt-in (users choose it in the marketplace) because it needs the user's own fx provider account. When contributing to makecindy/cindy-official-plugins, merge ghosts.fx into that repository's provisioning.json (the key is the plugin directory name, which matches the ghost id fx).",
   "ghosts": {
-    "fx-acp": {
+    "fx": {
       "audience": {
         "emails": []
       }

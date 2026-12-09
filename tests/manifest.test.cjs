@@ -12,9 +12,13 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const ghost = JSON.parse(fs.readFileSync(path.join(ROOT, 'ghost.json'), 'utf8'));
 
-test('manifest: schema v3, official id, author, resident launch, icon present', () => {
+test('manifest: schema v3, marketplace id, author, resident launch, icon present', () => {
   assert.equal(ghost.schemaVersion, 3);
-  assert.equal(ghost.id, 'fx-acp');
+  // The plugin id stays `fx`: it is already published on the marketplace.
+  // Renaming a published id would require a server-side migration
+  // (plugin-id-migrations.json); instead the official-repository directory
+  // will also be `fx/`, matching the id as the contract requires.
+  assert.equal(ghost.id, 'fx');
   assert.equal(ghost.author, 'isaced');
   assert.equal(ghost.launch, 'resident');
   assert.ok(fs.existsSync(path.join(ROOT, ghost.icon)), 'icon file missing: ' + ghost.icon);
@@ -46,13 +50,13 @@ test('manifest: harness carries zh-CN/ja/ko locales', () => {
   }
 });
 
-test('provisioning: fx-acp registered as opt-in', () => {
+test('provisioning: fx registered as opt-in (keyed by directory name)', () => {
   const provisioning = JSON.parse(fs.readFileSync(path.join(ROOT, 'provisioning.json'), 'utf8'));
-  assert.deepEqual(provisioning.ghosts['fx-acp'], { audience: { emails: [] } });
+  assert.deepEqual(provisioning.ghosts.fx, { audience: { emails: [] } });
 });
 
 test('settings: PLUGIN_ID matches the ghost id (wake URL)', () => {
   const settings = fs.readFileSync(path.join(ROOT, 'settings.js'), 'utf8');
-  assert.ok(settings.includes("const PLUGIN_ID = 'fx-acp';"));
+  assert.ok(settings.includes("const PLUGIN_ID = 'fx';"));
   assert.ok(settings.includes("const HARNESS_ID = 'fx';"));
 });

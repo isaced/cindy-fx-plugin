@@ -3,7 +3,7 @@
 // detect / accountStatus / refresh-and-publish.
 
 const HARNESS_ID = 'fx';
-const PLUGIN_ID = 'fx-acp';
+const PLUGIN_ID = 'fx';
 const CHANNEL_NAME = 'fx-harness';
 const REQUEST_TIMEOUT_MS = 45000;
 const RETRY_INTERVAL_MS = 1200;

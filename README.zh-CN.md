@@ -37,7 +37,7 @@
 
 更新时，把新的 `.cindy` 覆盖安装旧版即可。更新后插件的 brain 可能处于离线状态直到被唤醒——如果模型列表看起来没刷新，打开一次设置页即可（见[故障排查](#故障排查)）。
 
-> **从 1.0.x 升级：** 插件 id 已从 `fx` 改为 `fx-acp`（ACP 引擎插件的官方命名惯例），所以 Cindy 会把 1.1.0+ 当作一个新插件。请先安装并确认可用，再删除旧的 `fx` 插件。
+> **关于插件 id：** 1.0.x 已以插件 id `fx` 发布到 Cindy 插件市场，为保持升级连续性，id 刻意保持 `fx` 不变——改名已发布插件的 id 需要服务端迁移（`plugin-id-migrations.json` 及服务端 PR）。因此本插件在官方插件仓库中的目录也叫 `fx/` 以与 id 一致（官方契约要求目录名等于 `ghost.json.id`）。
 
 ## 工作原理
 
@@ -126,10 +126,10 @@ node --test tests/
 发布约定：打包好的 `.cindy` **不提交到 git**（`release/` 和 `*.cindy` 已被 gitignore）。发布由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 自动化：改 `ghost.json` 的 `version` → 本地用 `./scripts/package.sh` 和 `node --test tests/` 做 sanity check → 提交并推送 → 打 `v<version>` tag（必须与 `ghost.json` 一致）并推送 tag。workflow 会校验 tag 与版本号一致、重新构建、检查包内容，然后发布带 `fx-<version>.cindy` 附件的 GitHub Release（发布说明由提交记录生成）。
 
 ```
-ghost.json           插件清单（id fx-acp、harness 声明、locales、图标）
+ghost.json           插件清单（id fx、harness 声明、locales、图标）
 icon.png             插件图标（为本插件原创的 "fx" 字标，并非官方 fx logo）
 locales/             en / zh-CN / ja / ko 的清单字符串（name、description、whenToUse、工具描述）
-provisioning.json    官方仓的 provisioning 条目（fx-acp 的 opt-in 受众）
+provisioning.json    官方仓的 provisioning 条目（fx 的 opt-in 受众）
 main.js              Brain：CLI 检测、模型探测、状态发布（浏览器沙箱）
 fx-acp.cjs           ACP 入口：定位 fx、启动 `fx acp`、转发字节流
 fx-acp-lib.cjs       桥接辅助（fx 定位、错误分类、steering、参数解析）；无副作用
@@ -140,7 +140,7 @@ tests/               node:test 测试集（桥接、worker RPC、用量/账号�
 scripts/package.sh   构建 release/fx-<version>.cindy
 ```
 
-本插件已按 [makecindy/cindy-official-plugins](https://github.com/makecindy/cindy-official-plugins) 的规范准备（四语言 locale 齐全、opt-in provisioning 条目、清单契约校验通过），可作为 `fx-acp/` 目录贡献到该仓库。提交时有两项仅适用于官方仓库的调整：复制目录时不要带本仓库的 `LICENSE`（官方版本打包会注入仓库的 Apache-2.0 `LICENSE`/`NOTICE`，且契约校验拒绝插件自带的副本），PR 的提交需要带 DCO 签名（`git commit -s`）。
+本插件已按 [makecindy/cindy-official-plugins](https://github.com/makecindy/cindy-official-plugins) 的规范准备（四语言 locale 齐全、opt-in provisioning 条目、清单契约校验通过），可作为 `fx/` 目录贡献到该仓库。提交时有两项仅适用于官方仓库的调整：复制目录时不要带本仓库的 `LICENSE`（官方版本打包会注入仓库的 Apache-2.0 `LICENSE`/`NOTICE`，且契约校验拒绝插件自带的副本），PR 的提交需要带 DCO 签名（`git commit -s`）。
 
 ## 许可证
 

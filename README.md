@@ -37,7 +37,7 @@ This plugin is not affiliated with Vercel Labs or the fx project.
 
 To update, install the newer `.cindy` over the old one. After an update the plugin brain may be off until woken — open the settings page once if the model list looks stale (see [Troubleshooting](#troubleshooting)).
 
-> **Upgrading from 1.0.x:** the plugin id changed from `fx` to `fx-acp` (the official naming convention for ACP harness plugins), so Cindy treats 1.1.0+ as a new plugin. Install it, confirm it works, then remove the old `fx` plugin.
+> **Note on the plugin id:** version 1.0.x is already published on the Cindy marketplace under the plugin id `fx`, so the id deliberately stays `fx` for upgrade continuity — renaming a published id would require a server-side migration (`plugin-id-migrations.json` plus a server PR). For the official plugins repository this means the plugin directory is also named `fx/` to match the id, as its contract requires (directory name must equal `ghost.json.id`).
 
 ## How it works
 
@@ -126,10 +126,10 @@ Package a release artifact (`.cindy` is a zip; output lands in `release/`):
 Release convention: packaged `.cindy` files are **not committed** (`release/` and `*.cindy` are gitignored). Releases are automated by [`.github/workflows/release.yml`](.github/workflows/release.yml): bump `version` in `ghost.json` → sanity-check locally with `./scripts/package.sh` and `node --test tests/` → commit and push → tag `v<version>` (must match `ghost.json`) and push the tag. The workflow verifies the tag/version match, rebuilds the package, checks its contents, and publishes a GitHub Release with `fx-<version>.cindy` attached (release notes generated from commits).
 
 ```
-ghost.json           Plugin manifest (id fx-acp, harness declaration, locales, icon)
+ghost.json           Plugin manifest (id fx, harness declaration, locales, icon)
 icon.png             Plugin icon (original "fx" lettermark created for this plugin; not the official fx logo)
 locales/             en / zh-CN / ja / ko manifest strings (name, description, whenToUse, tool descriptions)
-provisioning.json    Official-repo provisioning entry (opt-in audience for fx-acp)
+provisioning.json    Official-repo provisioning entry (opt-in audience for fx)
 main.js              Brain: CLI detection, model probing, state publishing (browser sandbox)
 fx-acp.cjs           ACP entry: locate fx, spawn `fx acp`, forward the stream
 fx-acp-lib.cjs       Bridge helpers (fx location, error classification, steering, arg parsing); side-effect free
@@ -140,7 +140,7 @@ tests/               node:test suites (bridge, worker RPC, usage/account mapping
 scripts/package.sh   Build release/fx-<version>.cindy
 ```
 
-The plugin is prepared to the standards of [makecindy/cindy-official-plugins](https://github.com/makecindy/cindy-official-plugins) (four complete locales, opt-in provisioning entry, manifest-contract clean), so it can be contributed there as the `fx-acp/` directory. Two adaptations apply only to that submission: omit this repository's `LICENSE` when copying the directory in (the official packaging injects the repository Apache-2.0 `LICENSE`/`NOTICE`, and the contract rejects plugin-local copies), and sign PR commits off with DCO (`git commit -s`).
+The plugin is prepared to the standards of [makecindy/cindy-official-plugins](https://github.com/makecindy/cindy-official-plugins) (four complete locales, opt-in provisioning entry, manifest-contract clean), so it can be contributed there as the `fx/` directory. Two adaptations apply only to that submission: omit this repository's `LICENSE` when copying the directory in (the official packaging injects the repository Apache-2.0 `LICENSE`/`NOTICE`, and the contract rejects plugin-local copies), and sign PR commits off with DCO (`git commit -s`).
 
 ## License
 
