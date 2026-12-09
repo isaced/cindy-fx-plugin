@@ -122,7 +122,7 @@ Package a release artifact (`.cindy` is a zip; output lands in `release/`):
 ./scripts/package.sh   # writes release/fx-<version>.cindy, version read from ghost.json
 ```
 
-Release convention: packaged `.cindy` files are **not committed** (`release/` and `*.cindy` are gitignored). To release: bump `version` in `ghost.json` → run `scripts/package.sh` → commit and push → tag `v<version>` and push → upload `release/fx-<version>.cindy` to the GitHub Release.
+Release convention: packaged `.cindy` files are **not committed** (`release/` and `*.cindy` are gitignored). Releases are automated by [`.github/workflows/release.yml`](.github/workflows/release.yml): bump `version` in `ghost.json` → sanity-check locally with `./scripts/package.sh` and `node --test tests/` → commit and push → tag `v<version>` (must match `ghost.json`) and push the tag. The workflow verifies the tag/version match, rebuilds the package, checks its contents, and publishes a GitHub Release with `fx-<version>.cindy` attached (release notes generated from commits).
 
 ```
 ghost.json           Plugin manifest (harness declaration, Node worker config, icon)
