@@ -114,7 +114,7 @@ function runAcp() {
         send({ jsonrpc: '2.0', id: msg.id, error: { code: -32600, message: 'fx needs access to Vercel AI Gateway. Run fx login to sign in, fx login vercel --api-key to use an API key, or set AI_GATEWAY_API_KEY.' } });
         return;
       }
-      send({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: 1, agentInfo: { name: 'fx', title: 'fx', version: '0.0.19' }, authMethods: [] } });
+      send({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: 1, agentCapabilities: { _meta: { fx: { steering: true, historyPages: true } } }, agentInfo: { name: 'fx', title: 'fx', version: '0.0.19' }, authMethods: [] } });
     } else if (msg.method === 'session/new') {
       send({
         jsonrpc: '2.0', id: msg.id,
@@ -140,9 +140,19 @@ function runAcp() {
         },
       });
     } else if (msg.method === 'session/prompt') {
+      const steer = msg.params && msg.params._meta && msg.params._meta.fx && msg.params._meta.fx.steer === true;
+      if (steer) {
+        mark({ argv: ['acp-steer'], steer: true, prompt: msg.params.prompt });
+        const outcome = process.env.FAKE_FX_STEER === 'dropped' ? 'dropped' : 'absorbed';
+        send({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn', _meta: { fx: { steering: outcome } } } });
+        return;
+      }
       if (process.env.FAKE_FX_PROMPT_ERROR) {
         send({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: process.env.FAKE_FX_PROMPT_ERROR } });
         return;
+      }
+      if (process.env.FAKE_FX_CONTEXT_CHUNK === '1') {
+        send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'fake-session', update: { sessionUpdate: 'agent_message_chunk', messageId: 'ctx1', content: { type: 'text', text: '[context] skill descriptions shortened: 14; source=compiled default\n' } } } });
       }
       send({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'fake-session', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'pong' } } } });
       send({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } });
@@ -174,6 +184,26 @@ function main() {
   }
   if (args[0] === 'usage') {
     process.stdout.write(JSON.stringify(usageObject()) + '\n');
+    return;
+  }
+  if (args[0] === 'models') {
+    if (process.env.FAKE_FX_MODELS_LS === '1') {
+      process.stdout.write(JSON.stringify({
+        kind: 'models',
+        models: [
+          { id: 'test/model-a', name: 'Model A', efforts: ['auto', 'none', 'low', 'high'] },
+          { id: 'test/model-b', name: 'Model B', efforts: ['medium', 'bogus'] },
+        ],
+      }) + '\n');
+    } else {
+      process.stdout.write(JSON.stringify({
+        kind: 'models',
+        models: [
+          { id: 'test/model-a', source: 'magpie' },
+          { id: 'test/model-b', source: 'magpie' },
+        ],
+      }) + '\n');
+    }
     return;
   }
   if (args[0] === 'acp') {

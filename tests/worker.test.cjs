@@ -96,6 +96,19 @@ test('worker: probeModels reads models and modes from the ACP session', async (t
   assert.equal(probe.result.currentMode, 'auto');
 });
 
+test('worker: probeModels attaches Cindy efforts from fx models ls', async (t) => {
+  const fake = makeFakeFx();
+  const worker = startWorker({ FX_PATH: fake.fxPath, FAKE_FX_MODELS_LS: '1' });
+  t.after(() => worker.stop());
+
+  const probe = await worker.request('probeModels', {});
+  // auto/none/bogus are filtered out; only Cindy tiers survive.
+  assert.deepEqual(probe.result.models, [
+    { id: 'test/model-a', name: 'Model A', efforts: ['low', 'high'] },
+    { id: 'test/model-b', name: 'Model B', efforts: ['medium'] },
+  ]);
+});
+
 test('worker: probeModels fails cleanly when fx ACP rejects initialize (signed out)', async (t) => {
   const fake = makeFakeFx();
   const worker = startWorker({ FX_PATH: fake.fxPath, FAKE_FX_ACP_AUTH_FAIL: '1' });

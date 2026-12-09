@@ -221,6 +221,77 @@ test('inject: unclassified errors return null (caller passes bytes through)', ()
   assert.equal(bridge.injectCindyErrorMeta(msg), null);
 });
 
+// ---- [context] notice chunks ----
+
+function chunkMsg(text, sessionUpdate) {
+  return {
+    jsonrpc: '2.0', method: 'session/update',
+    params: { sessionId: 's', update: { sessionUpdate: sessionUpdate || 'agent_message_chunk', content: { type: 'text', text } } },
+  };
+}
+
+test('context notices: standalone [context] chunks are notices', () => {
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] skill descriptions shortened: 14; source=compiled default\n')), true);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] one\n[context] two\n')), true);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('pong')), false);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] looks like one\nbut the answer continues')), false);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] replayed', 'user_message_chunk')), false);
+  assert.equal(bridge.isContextNoticeChunk({}), false);
+  assert.equal(bridge.isContextNoticeChunk(null), false);
+});
+
+// ---- Steering translation ----
+
+test('steering: declareSteering adds top-level _meta only for fx steering caps', () => {
+  const msg = { id: 1, result: { agentCapabilities: { _meta: { fx: { steering: true } } }, agentInfo: { name: 'fx' } } };
+  assert.equal(bridge.declareSteering(msg), true);
+  assert.deepEqual(msg.result._meta.steering, { supported: true });
+
+  const noSteer = { id: 1, result: { agentCapabilities: {} } };
+  assert.equal(bridge.declareSteering(noSteer), false);
+  assert.equal(noSteer.result._meta, undefined);
+});
+
+test('steering: request rewrites to an fx steer prompt', () => {
+  const out = bridge.rewriteSteeringRequest({
+    jsonrpc: '2.0', id: 9, method: '_session/steering',
+    params: { sessionId: 's1', prompt: [{ type: 'text', text: 'wait, use the other file' }], _meta: { steering: { idleBehavior: 'promptRequired' } } },
+  });
+  assert.deepEqual(out, {
+    jsonrpc: '2.0', id: 9, method: 'session/prompt',
+    params: { sessionId: 's1', prompt: [{ type: 'text', text: 'wait, use the other file' }], _meta: { fx: { steer: true } } },
+  });
+  assert.equal(bridge.rewriteSteeringRequest({ id: 1, method: 'session/prompt', params: {} }), null);
+  assert.equal(bridge.rewriteSteeringRequest({ id: 1, method: '_session/steering', params: {} }), null);
+});
+
+test('steering: fx responses map back to Cindy outcomes', () => {
+  assert.deepEqual(
+    bridge.mapSteeringResponse({ id: 9, result: { _meta: { fx: { steering: 'absorbed' } } } }),
+    { outcome: 'injected' },
+  );
+  assert.deepEqual(
+    bridge.mapSteeringResponse({ id: 9, result: { _meta: { fx: { steering: 'dropped' } } } }),
+    { outcome: 'promptRequired', reason: 'noRunningTurn' },
+  );
+  assert.deepEqual(
+    bridge.mapSteeringResponse({ id: 9, error: { code: -32600, message: 'no running turn' } }),
+    { outcome: 'promptRequired', reason: 'noRunningTurn' },
+  );
+  assert.equal(bridge.mapSteeringResponse({ id: 9, error: { code: -32000, message: 'boom' } }), null);
+  assert.equal(bridge.mapSteeringResponse({ id: 9, result: { stopReason: 'end_turn' } }), null);
+});
+
+// ---- Efforts ----
+
+test('efforts: filter keeps only Cindy tiers, attach joins by model id', () => {
+  assert.deepEqual(worker.filterCindyEfforts(['auto', 'none', 'low', 'high', 'low', 42]), ['low', 'high']);
+  assert.deepEqual(worker.filterCindyEfforts('low'), []);
+  const models = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const out = worker.attachModelEfforts(models, { a: ['medium', 'bogus'], b: [] });
+  assert.deepEqual(out, [{ id: 'a', efforts: ['medium'] }, { id: 'b' }, { id: 'c' }]);
+});
+
 // ---- fx binary location ----
 
 test('locateFx: FX_PATH directory wins, then PATH entries', () => {

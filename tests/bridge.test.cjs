@@ -64,6 +64,69 @@ test('bridge: starts when loaded via require() like the Cindy bootstrap', async 
   assert.ok(invocations.some((r) => r.argv[0] === 'acp'), JSON.stringify(invocations));
 });
 
+test('bridge: initialize response declares top-level steering support', async () => {
+  const fake = makeFakeFx();
+  const res = await runProcess(process.execPath, [BRIDGE], {
+    env: { FX_PATH: fake.fxPath },
+    input: acpInput([HANDSHAKE[0]]),
+  });
+  assert.equal(res.code, 0, 'stderr: ' + res.stderr);
+  const lines = parseLines(res.stdout);
+  assert.deepEqual(lines[0].result._meta.steering, { supported: true });
+  // The fx capability block itself is preserved.
+  assert.equal(lines[0].result.agentCapabilities._meta.fx.steering, true);
+});
+
+test('bridge: _session/steering is translated to an fx steer prompt (absorbed)', async () => {
+  const fake = makeFakeFx();
+  const input = acpInput([
+    ...HANDSHAKE,
+    { jsonrpc: '2.0', id: 9, method: '_session/steering', params: { sessionId: 'fake-session', prompt: [{ type: 'text', text: 'steer this way' }] } },
+  ]);
+  const res = await runProcess(process.execPath, [BRIDGE], {
+    env: { FX_PATH: fake.fxPath, FAKE_FX_MARKER: fake.marker },
+    input,
+  });
+  assert.equal(res.code, 0, 'stderr: ' + res.stderr);
+  const lines = parseLines(res.stdout);
+  const steerRes = lines.find((m) => m.id === 9);
+  assert.deepEqual(steerRes.result, { outcome: 'injected' });
+  const invocations = readMarker(fake.marker);
+  assert.ok(invocations.some((r) => r.steer === true), JSON.stringify(invocations));
+});
+
+test('bridge: dropped steering maps to promptRequired', async () => {
+  const fake = makeFakeFx();
+  const input = acpInput([
+    ...HANDSHAKE,
+    { jsonrpc: '2.0', id: 9, method: '_session/steering', params: { sessionId: 'fake-session', prompt: [{ type: 'text', text: 'steer this way' }] } },
+  ]);
+  const res = await runProcess(process.execPath, [BRIDGE], {
+    env: { FX_PATH: fake.fxPath, FAKE_FX_STEER: 'dropped' },
+    input,
+  });
+  assert.equal(res.code, 0, 'stderr: ' + res.stderr);
+  const lines = parseLines(res.stdout);
+  const steerRes = lines.find((m) => m.id === 9);
+  assert.deepEqual(steerRes.result, { outcome: 'promptRequired', reason: 'noRunningTurn' });
+});
+
+test('bridge: [context] notice chunks are dropped, real output passes', async () => {
+  const fake = makeFakeFx();
+  const input = acpInput([
+    ...HANDSHAKE,
+    { jsonrpc: '2.0', id: 3, method: 'session/prompt', params: { sessionId: 'fake-session', prompt: [{ type: 'text', text: 'ping' }] } },
+  ]);
+  const res = await runProcess(process.execPath, [BRIDGE], {
+    env: { FX_PATH: fake.fxPath, FAKE_FX_CONTEXT_CHUNK: '1' },
+    input,
+  });
+  assert.equal(res.code, 0, 'stderr: ' + res.stderr);
+  assert.ok(!res.stdout.includes('[context]'), 'expected no [context] text in: ' + res.stdout.slice(-400));
+  assert.ok(res.stdout.includes('pong'), 'expected pong in output');
+  assert.match(res.stderr, /dropped \[context\] notice chunk/);
+});
+
 test('bridge: classified prompt errors gain _meta.cindy, others pass through', async () => {
   const fake = makeFakeFx();
   const input = acpInput([
