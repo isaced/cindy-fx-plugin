@@ -93,6 +93,7 @@ test('worker: probeModels reads models and modes from the ACP session', async (t
     { id: 'test/model-b', name: 'Model B' },
   ]);
   assert.deepEqual(probe.result.modes, ['auto', 'ask', 'full-access']);
+  assert.equal(probe.result.currentMode, 'auto');
 });
 
 test('worker: probeModels fails cleanly when fx ACP rejects initialize (signed out)', async (t) => {

@@ -173,7 +173,20 @@ test('probe parsing: empty result falls back to default modes and dedupes models
   });
   assert.deepEqual(out.models, [{ id: 'x', name: 'X' }]);
   assert.deepEqual(out.modes, ['auto', 'ask', 'full-access']);
-  assert.deepEqual(worker.parseSessionNewResult(null), { models: [], modes: ['auto', 'ask', 'full-access'] });
+  assert.deepEqual(worker.parseSessionNewResult(null), { models: [], modes: ['auto', 'ask', 'full-access'], currentMode: null });
+});
+
+test('probe parsing: publish cap is 200 and the current model stays first', () => {
+  // Cindy rejects a PUT /harnesses entry with more than 200 models outright.
+  const options = [];
+  for (let i = 0; i < 250; i++) options.push({ value: 'm/' + i, name: 'M' + i });
+  const out = worker.parseSessionNewResult({
+    configOptions: [{ id: 'model', currentValue: 'm/249', options }],
+    modes: { currentModeId: 'ask', availableModes: [{ id: 'auto' }, { id: 'ask' }] },
+  });
+  assert.equal(out.models.length, 200);
+  assert.equal(out.models[0].id, 'm/249');
+  assert.equal(out.currentMode, 'ask');
 });
 
 // ---- ACP error classification (bridge) ----
