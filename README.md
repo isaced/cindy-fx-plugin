@@ -4,9 +4,10 @@ A Cindy plugin that runs tasks with the locally installed [fx](https://github.co
 
 When enabled, Cindy tasks are executed by the local fx binary, consuming **your fx provider quota instead of Cindy AI credits**, and can use the models your fx configuration exposes — Vercel AI Gateway, a ChatGPT or Grok subscription, Google, or an OpenAI-compatible custom connection such as Ollama/OpenRouter.
 
-- Repository: https://github.com/isaced/cindy-fx-plugin
-- Releases: https://github.com/isaced/cindy-fx-plugin/releases
-- fx upstream: https://github.com/vercel-labs/fx · ACP docs: https://fx.sh/docs/using-fx/acp
+- [Repository](https://github.com/isaced/cindy-fx-plugin)
+- [Releases](https://github.com/isaced/cindy-fx-plugin/releases)
+- [fx upstream](https://github.com/vercel-labs/fx)
+- [fx ACP documentation](https://fx.sh/docs/using-fx/acp)
 
 This plugin is not affiliated with Vercel Labs or the fx project.
 
