@@ -233,9 +233,17 @@ function chunkMsg(text, sessionUpdate) {
 test('context notices: standalone [context] chunks are notices', () => {
   assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] skill descriptions shortened: 14; source=compiled default\n')), true);
   assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] one\n[context] two\n')), true);
+  // Batched notices separated by blank lines, padded with newlines, or with a
+  // leading newline must still count as notices (fx varies the framing).
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] one\n\n[context] two\n')), true);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('\n[context] one\n\n[context] two\n\n')), true);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('  [context] padded  \n')), true);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context]')), true);
   assert.equal(bridge.isContextNoticeChunk(chunkMsg('pong')), false);
   assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] looks like one\nbut the answer continues')), false);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('\n[context] notice\n\nReal answer text')), false);
   assert.equal(bridge.isContextNoticeChunk(chunkMsg('[context] replayed', 'user_message_chunk')), false);
+  assert.equal(bridge.isContextNoticeChunk(chunkMsg('\n\n')), false);
   assert.equal(bridge.isContextNoticeChunk({}), false);
   assert.equal(bridge.isContextNoticeChunk(null), false);
 });

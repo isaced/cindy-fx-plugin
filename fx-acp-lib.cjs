@@ -205,7 +205,12 @@ function isContextNoticeChunk(msg) {
   if (!content || typeof content !== 'object' || content.type !== 'text') return false;
   const text = content.text;
   if (typeof text !== 'string' || !text) return false;
-  return /^(\[context\] [^\n]*\n?)+$/.test(text);
+  // fx may batch several notices into one chunk, separate them with blank
+  // lines, and pad them with newlines. Treat a chunk as a notice when every
+  // non-blank line is one; a chunk that also carries model output is kept.
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length === 0) return false;
+  return lines.every((line) => line === '[context]' || line.startsWith('[context] '));
 }
 
 // ---- Steering translation ----

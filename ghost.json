@@ -5,8 +5,8 @@
   "name": "fx",
   "description": "Run Cindy tasks with the locally installed fx agent (ACP passthrough, uses your fx provider quota)",
   "whenToUse": "Use when Cindy tasks should run through the locally installed fx CLI (fx acp), spending fx provider quota (Vercel AI Gateway, Codex, Grok, Google, or a configured OpenAI-compatible connection) instead of Cindy AI credits; also for using fx models in coding tasks",
-  "version": "1.1.0",
-  "releaseNotes": "Align with the official plugin standards (plugin id stays fx for marketplace continuity): add zh-CN/ja/ko locales, run the brain resident, move the icon to the package root, and drop full host-environment inheritance (fx reads its ~/.fx profile; the binary is located via FX_PATH, PATH, or well-known install locations).",
+  "version": "1.1.1",
+  "releaseNotes": "Filter batched [context] notices: fx can send several budget notices in one chunk, padded and separated by blank lines, which the previous line-anchored matcher missed and Cindy showed as stray assistant text. Also align with the official plugin standards (plugin id stays fx for marketplace continuity): add zh-CN/ja/ko locales, run the brain resident, move the icon to the package root, and drop full host-environment inheritance (fx reads its ~/.fx profile; the binary is located via FX_PATH, PATH, or well-known install locations).",
   "icon": "icon.png",
   "locales": {
     "en": "locales/en.json",
