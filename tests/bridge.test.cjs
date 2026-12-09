@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { BRIDGE, makeFakeFx, runProcess, parseLines, readMarker } = require('./helpers.cjs');
+const { BRIDGE, makeFakeFx, makeBootstrapLoader, runProcess, parseLines, readMarker } = require('./helpers.cjs');
 
 function acpInput(lines) {
   return lines.map((o) => JSON.stringify(o)).join('\n') + '\n';
@@ -44,6 +44,22 @@ test('bridge: forwards initialize/session/new/prompt and exits 0', async () => {
   assert.equal(chunk.params.update.content.text, 'pong');
 
   // The fake must have been spawned as `fx acp`.
+  const invocations = readMarker(fake.marker);
+  assert.ok(invocations.some((r) => r.argv[0] === 'acp'), JSON.stringify(invocations));
+});
+
+// Regression: Cindy require()s the entry from its bootstrap, so the bridge
+// must start on load even when `require.main !== module`.
+test('bridge: starts when loaded via require() like the Cindy bootstrap', async () => {
+  const fake = makeFakeFx();
+  const loader = makeBootstrapLoader();
+  const res = await runProcess(process.execPath, [loader, BRIDGE], {
+    env: { FX_PATH: fake.fxPath, FAKE_FX_MARKER: fake.marker },
+    input: acpInput([HANDSHAKE[0]]),
+  });
+  assert.equal(res.code, 0, 'stderr: ' + res.stderr);
+  const lines = parseLines(res.stdout);
+  assert.equal(lines[0].result.agentInfo.name, 'fx');
   const invocations = readMarker(fake.marker);
   assert.ok(invocations.some((r) => r.argv[0] === 'acp'), JSON.stringify(invocations));
 });

@@ -9,8 +9,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const worker = require('../node/worker.cjs');
-const bridge = require('../fx-acp.cjs');
+// Pure helpers live in the *-lib modules so tests can require them without
+// starting the bridge/worker entries (which now start unconditionally on
+// load, matching how Cindy loads them via require()).
+const worker = require('../node/worker-lib.cjs');
+const bridge = require('../fx-acp-lib.cjs');
 
 // ---- mapUsageSnapshot ----
 

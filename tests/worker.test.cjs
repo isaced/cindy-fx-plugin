@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const { makeFakeFx, startWorker, readMarker } = require('./helpers.cjs');
+const { WORKER, makeFakeFx, makeBootstrapLoader, runProcess, startWorker, readMarker } = require('./helpers.cjs');
 
 test('worker: echo round-trips text', async (t) => {
   const fake = makeFakeFx();
@@ -39,6 +39,19 @@ test('worker: detect finds the fake binary, version, and configured account', as
   const invocations = readMarker(fake.marker);
   assert.ok(invocations.length >= 2);
   assert.ok(invocations.every((r) => r.FX_AUTO_UPGRADE === '0'), JSON.stringify(invocations));
+});
+
+// Regression: Cindy require()s the entry from its bootstrap, so the server
+// must start on load even when `require.main !== module`.
+test('worker: starts when loaded via require() like the Cindy bootstrap', async () => {
+  const fake = makeFakeFx();
+  const loader = makeBootstrapLoader();
+  const res = await runProcess(process.execPath, [loader, WORKER], {
+    env: { FX_PATH: fake.fxPath },
+    input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'detect', params: {} }) + '\n',
+  });
+  const lines = res.stdout.split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(lines[0].result.installed, true, 'stderr: ' + res.stderr);
 });
 
 test('worker: signed-out status maps to a signed-out account', async (t) => {

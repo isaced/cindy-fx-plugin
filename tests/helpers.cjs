@@ -52,6 +52,19 @@ function runProcess(cmd, args, opts) {
   });
 }
 
+// Mimic Cindy's bootstrap: it forks its own worker script, which sets
+// process.argv[1] to the entry path and then require()s the entry. Entries
+// must therefore start on load without a `require.main === module` guard.
+function makeBootstrapLoader() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fx-plugin-loader-'));
+  const loader = path.join(dir, 'loader.cjs');
+  fs.writeFileSync(
+    loader,
+    'const entry = process.argv[2];\nprocess.argv = [process.execPath, entry];\nrequire(entry);\n',
+  );
+  return loader;
+}
+
 function parseLines(text) {
   return text.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l));
 }
@@ -100,4 +113,4 @@ function startWorker(env) {
   };
 }
 
-module.exports = { ROOT, BRIDGE, WORKER, makeFakeFx, runProcess, parseLines, readMarker, startWorker };
+module.exports = { ROOT, BRIDGE, WORKER, makeFakeFx, makeBootstrapLoader, runProcess, parseLines, readMarker, startWorker };
