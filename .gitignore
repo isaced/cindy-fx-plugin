@@ -1,0 +1,3 @@
+# Packaged releases are not committed; they are uploaded as GitHub Release assets.
+release/
+*.cindy

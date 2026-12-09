@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 3,
+  "minCindyVersion": "0.1.155",
+  "id": "fx",
+  "name": "fx",
+  "description": "Run Cindy tasks with the locally installed fx agent (ACP passthrough, uses your fx provider quota)",
+  "whenToUse": "Use when Cindy tasks should run through the locally installed fx CLI (fx acp), spending fx provider quota (Vercel AI Gateway, Codex, Grok, Google, or a configured OpenAI-compatible connection) instead of Cindy AI credits; also for using fx models in coding tasks",
+  "version": "1.0.0",
+  "icon": "assets/icon.png",
+  "readme": {
+    "en": "README.md"
+  },
+  "kind": "chip",
+  "entry": "main.js",
+  "tools": [
+    {
+      "name": "node_echo",
+      "description": "Echo a piece of text back through the bundled Node worker.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Text to pass to the Node worker"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  ],
+  "node": {
+    "entry": "node/worker.cjs",
+    "protocol": "json-rpc-stdio",
+    "lifecycle": "on-demand",
+    "idleTimeoutSeconds": 120,
+    "entries": [
+      "fx-acp.cjs"
+    ],
+    "inheritEnv": true
+  },
+  "harnesses": [
+    {
+      "id": "fx",
+      "name": "fx",
+      "description": "Runs the fx agent on this computer",
+      "protocol": "acp",
+      "entry": "fx-acp.cjs"
+    }
+  ],
+  "settingsHtml": "settings.html"
+}

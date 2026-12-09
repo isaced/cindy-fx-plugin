@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fx</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    margin: 0; padding: 14px 16px 16px;
+    font: 14px/1.6 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+    color: var(--color-text-primary, CanvasText);
+  }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  .card {
+    border: 1px solid var(--color-border-primary, GrayText);
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .row { display: flex; gap: 10px; padding: 4px 0; align-items: baseline; flex-wrap: wrap; }
+  .label { flex: 0 0 auto; min-width: 3.5em; color: var(--color-text-secondary, GrayText); }
+  .value { overflow-wrap: anywhere; }
+  .muted { color: var(--color-text-secondary, GrayText); }
+  .badge {
+    display: inline-block; padding: 0 8px; border-radius: 999px;
+    border: 1px solid currentColor; font-size: 12px; line-height: 1.7;
+  }
+  .badge.ok { color: var(--color-success, #1a7f37); }
+  .badge.bad { color: var(--color-danger, #cf222e); }
+  code {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+    font-size: 12.5px; padding: 1px 7px; border-radius: 6px;
+    border: 1px solid var(--color-border-primary, GrayText);
+    overflow-wrap: anywhere;
+  }
+  .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button {
+    font: inherit; min-height: 34px; padding: 5px 14px; border-radius: 8px;
+    border: 1px solid var(--color-border-primary, GrayText);
+    color: inherit; background: transparent; cursor: pointer;
+  }
+  button:hover:enabled { border-color: currentColor; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #hint { margin: 10px 0 0; font-size: 12.5px; color: var(--color-text-secondary, GrayText); }
+  #hint.warn { color: var(--color-danger, #cf222e); }
+  #statusLine { margin: 8px 0 0; font-size: 12.5px; color: var(--color-text-secondary, GrayText); }
+</style>
+</head>
+<body>
+  <h1>fx</h1>
+  <div class="card">
+    <div class="row"><span class="label">Engine</span><span class="value" id="install"><span class="muted">Detecting…</span></span></div>
+    <div class="row" id="rowPath" hidden><span class="label">CLI</span><span class="value" id="cliPath"></span></div>
+    <div class="row" id="rowAccount" hidden><span class="label">Account</span><span class="value" id="account"></span></div>
+    <div class="row" id="rowInstall" hidden><span class="label">Install</span><span class="value"><code>curl -fsSL https://fx.sh/setup.sh | bash</code></span></div>
+    <div class="row" id="rowLogin" hidden><span class="label">Sign in</span><span class="value">Run <code>fx login</code> in a terminal first</span></div>
+    <div class="row" id="rowModels" hidden><span class="label">Models</span><span class="value" id="models"></span></div>
+    <div class="row" id="rowUsage" hidden><span class="label">Usage</span><span class="value" id="usage"></span></div>
+    <p id="statusLine" hidden></p>
+  </div>
+  <div class="actions">
+    <button id="refresh">Refresh status</button>
+    <button id="openSettings">Open model provider settings</button>
+  </div>
+  <p id="hint">Account, usage, and model toggles are managed in Cindy Settings → Model Providers → fx.</p>
+  <script src="/settings.js"></script>
+</body>
+</html>
