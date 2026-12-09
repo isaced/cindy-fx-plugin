@@ -95,7 +95,9 @@ ghost.json        Plugin manifest (harness declaration, Node worker config, icon
 assets/icon.png   Plugin icon (original "fx" lettermark created for this plugin; not the official fx logo)
 main.js           Brain: CLI detection, model probing, state publishing (browser sandbox)
 fx-acp.cjs        ACP entry: locate fx, spawn `fx acp`, forward the stream (with error classification)
+fx-acp-lib.cjs    Bridge helpers (fx location, error classification, arg parsing); side-effect free
 node/worker.cjs   Node worker (detect / probeModels / usage / accountStatus / echo RPCs)
+node/worker-lib.cjs  Worker helpers (fx location, status/usage mapping, probe parsing); side-effect free
 settings.html/js  Settings page: status display and manual refresh
 tests/            node:test suites (bridge, worker RPC, usage/account mapping)
 scripts/package.sh  Build release/fx-<version>.cindy
