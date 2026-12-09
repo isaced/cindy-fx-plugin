@@ -1,0 +1,77 @@
+name: Release
+
+# Push a version tag (v<version>, matching ghost.json) to build the .cindy
+# package and publish a GitHub Release with it attached.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from ghost.json
+        id: version
+        run: |
+          version="$(python3 -c "import json; print(json.load(open('ghost.json'))['version'])")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ghost.json version: $version (tag: $GITHUB_REF_NAME)"
+
+      - name: Verify tag matches ghost.json version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match ghost.json version $VERSION" >&2
+            exit 1
+          fi
+
+      - name: Build .cindy package
+        run: ./scripts/package.sh
+
+      - name: Verify package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          artifact="release/fx-${VERSION}.cindy"
+          test -f "$artifact"
+          python3 - "$artifact" "$VERSION" <<'PY'
+          import json, sys, zipfile
+          path, version = sys.argv[1], sys.argv[2]
+          z = zipfile.ZipFile(path)
+          bad = z.testzip()
+          assert bad is None, f"corrupt zip entry: {bad}"
+          required = {
+              "ghost.json", "main.js", "fx-acp.cjs", "fx-acp-lib.cjs",
+              "settings.html", "settings.js", "node/worker.cjs", "node/worker-lib.cjs",
+              "README.md", "LICENSE", "assets/icon.png",
+          }
+          missing = required - set(z.namelist())
+          assert not missing, f"missing entries: {sorted(missing)}"
+          manifest_version = json.loads(z.read("ghost.json"))["version"]
+          assert manifest_version == version, f"ghost.json version {manifest_version} != {version}"
+          print(f"package ok: {path} ({len(z.namelist())} entries, version {version})")
+          PY
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          artifact="release/fx-${VERSION}.cindy"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists; uploading asset with --clobber"
+            gh release upload "$GITHUB_REF_NAME" "$artifact" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes \
+              --verify-tag \
+              "$artifact"
+          fi
