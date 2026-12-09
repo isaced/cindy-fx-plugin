@@ -2,10 +2,17 @@
 // fx-acp.cjs -- ACP entry point for the fx harness (Cindy starts one process per task).
 //
 // Responsibilities: locate the locally installed `fx` binary, spawn `fx acp`,
-// and forward the ACP JSON-RPC byte stream on stdin/stdout line by line. Lines
-// pass through untouched except error responses that match a known class,
-// which get `error.data._meta.cindy` injected (see fx-acp-lib.cjs). fx
-// already presents tool calls unwrapped (real `name`, descriptive `title`,
+// and forward the ACP JSON-RPC byte stream on stdin/stdout line by line. Most
+// lines pass through untouched. Exceptions, all in fx-acp-lib.cjs:
+//   - error responses matching a known class gain `error.data._meta.cindy`;
+//   - Cindy's `_session/steering` is translated to an fx steering prompt and
+//     its response mapped back to a Cindy steering outcome (fx steers via
+//     session/prompt `_meta.fx.steer`, Cindy via `_session/steering`);
+//   - the initialize response declares that steering support at the top
+//     level, as Cindy expects;
+//   - standalone `[context] ...` notice chunks are dropped (fx budget
+//     notices Cindy would otherwise show as stray assistant text).
+// fx already presents tool calls unwrapped (real `name`, descriptive `title`,
 // top-level `rawInput`, `_meta.fx.toolCall.mcp`), so no tool-call rewriting is
 // needed here.
 //
@@ -35,6 +42,11 @@ const {
   injectCindyErrorMeta,
   parseArgs,
   locateFx,
+  isContextNoticeChunk,
+  declareSteering,
+  rewriteSteeringRequest,
+  mapSteeringResponse,
+  steeringIdKey,
 } = require('./fx-acp-lib.cjs');
 
 const STDOUT_FLUSH_GRACE_MS = 100;
@@ -116,10 +128,48 @@ function main() {
     process.exit(1);
   }
 
-  // ---- Byte-stream forwarding (line framed) ----
-  // Cindy stdin -> fx stdin: raw pipe, byte-identical (including partial
-  // lines and backpressure).
-  process.stdin.pipe(agent.stdin);
+  // ---- Byte-stream forwarding (line framed, both directions) ----
+  // Cindy stdin -> fx stdin: line framed so `_session/steering` requests can
+  // be translated to fx steering prompts (see fx-acp-lib.cjs). Every other
+  // line is forwarded byte-identical. Response ids of translated steering
+  // requests are tracked so their fx responses can be mapped back.
+  const steeringIds = new Set();
+
+  function writeAgent(buf) {
+    try { agent.stdin.write(buf); } catch {}
+  }
+
+  function handleInboundLine(raw) {
+    let msg = null;
+    try { msg = JSON.parse(raw.toString('utf8')); } catch { msg = null; }
+    if (msg && typeof msg === 'object' && !Array.isArray(msg) && msg.method === '_session/steering') {
+      const rewritten = rewriteSteeringRequest(msg);
+      if (rewritten) {
+        steeringIds.add(steeringIdKey(msg.id));
+        writeAgent(Buffer.from(JSON.stringify(rewritten) + '\n', 'utf8'));
+        return;
+      }
+    }
+    writeAgent(Buffer.concat([raw, NL]));
+  }
+
+  let inBuf = Buffer.alloc(0);
+  process.stdin.on('data', (chunk) => {
+    inBuf = inBuf.length ? Buffer.concat([inBuf, chunk]) : chunk;
+    let idx;
+    while ((idx = inBuf.indexOf(0x0a)) !== -1) {
+      const raw = inBuf.subarray(0, idx);
+      inBuf = inBuf.subarray(idx + 1);
+      handleInboundLine(raw);
+    }
+  });
+  process.stdin.on('end', () => {
+    if (inBuf.length) {
+      handleInboundLine(inBuf);
+      inBuf = Buffer.alloc(0);
+    }
+    try { agent.stdin.end(); } catch {}
+  });
 
   // fx stdout -> Cindy stdout: frame on '\n'. A complete line that parses as
   // a JSON-RPC error response with a matching class is re-serialized with
@@ -141,12 +191,34 @@ function main() {
   function forwardAgentLine(raw) {
     let msg = null;
     try { msg = JSON.parse(raw.toString('utf8')); } catch { msg = null; }
-    if (msg && typeof msg === 'object' && !Array.isArray(msg)
-      && msg.error && msg.id !== undefined && msg.result === undefined) {
-      const merged = injectCindyErrorMeta(msg);
-      if (merged) {
-        writeAcp(Buffer.from(JSON.stringify(merged) + '\n', 'utf8'));
+    if (msg && typeof msg === 'object' && !Array.isArray(msg)) {
+      // Response to a translated steering prompt: map fx's absorbed/dropped
+      // outcome back to Cindy's steering result shape.
+      if (msg.id !== undefined && steeringIds.has(steeringIdKey(msg.id))) {
+        steeringIds.delete(steeringIdKey(msg.id));
+        const outcome = mapSteeringResponse(msg);
+        if (outcome) {
+          writeAcp(Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: outcome }) + '\n', 'utf8'));
+          return;
+        }
+      }
+      // initialize response: declare steering support when fx offers it.
+      if (msg.id !== undefined && msg.result !== undefined && declareSteering(msg)) {
+        writeAcp(Buffer.from(JSON.stringify(msg) + '\n', 'utf8'));
         return;
+      }
+      // Standalone [context] notice chunks: fx budget notices that Cindy
+      // would otherwise show as stray assistant text. Drop them.
+      if (isContextNoticeChunk(msg)) {
+        log('dropped [context] notice chunk');
+        return;
+      }
+      if (msg.error && msg.id !== undefined && msg.result === undefined) {
+        const merged = injectCindyErrorMeta(msg);
+        if (merged) {
+          writeAcp(Buffer.from(JSON.stringify(merged) + '\n', 'utf8'));
+          return;
+        }
       }
     }
     writeAcp(Buffer.concat([raw, NL]));

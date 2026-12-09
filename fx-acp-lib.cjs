@@ -187,6 +187,90 @@ function parseArgs(argv) {
   return parsed;
 }
 
+// ---- [context] notice chunks ----
+// fx sends context-budget notices (skill catalog shortened, MCP schema
+// budget exceeded, ...) as standalone agent_message_chunk text starting with
+// "[context] " when the client does not advertise `session.notices`. Cindy
+// does not, so they would otherwise show up as stray assistant text. A chunk
+// consisting solely of such lines is a notice, not model output, and the
+// bridge drops it (presentation only; the model still saw the full context).
+
+function isContextNoticeChunk(msg) {
+  if (!msg || typeof msg !== 'object' || msg.method !== 'session/update') return false;
+  const params = msg.params;
+  if (!params || typeof params !== 'object') return false;
+  const update = params.update;
+  if (!update || typeof update !== 'object' || update.sessionUpdate !== 'agent_message_chunk') return false;
+  const content = update.content;
+  if (!content || typeof content !== 'object' || content.type !== 'text') return false;
+  const text = content.text;
+  if (typeof text !== 'string' || !text) return false;
+  return /^(\[context\] [^\n]*\n?)+$/.test(text);
+}
+
+// ---- Steering translation ----
+// Cindy drives mid-turn steering with `_session/steering` when the agent
+// declares `_meta.steering.supported` at the top level of its initialize
+// result. fx instead steers via a normal session/prompt carrying
+// `_meta.fx.steer: true`, and reports absorbed/dropped in that response's
+// `_meta.fx.steering`. The bridge translates between the two shapes.
+
+// Declare steering on an initialize response when fx offers it. Mutates and
+// returns true when the declaration was added.
+function declareSteering(msg) {
+  const result = msg && typeof msg === 'object' ? msg.result : null;
+  if (!result || typeof result !== 'object') return false;
+  const caps = result.agentCapabilities;
+  const fxMeta = caps && typeof caps === 'object' ? caps._meta : null;
+  const fxCaps = fxMeta && typeof fxMeta === 'object' ? fxMeta.fx : null;
+  if (!fxCaps || typeof fxCaps !== 'object' || fxCaps.steering !== true) return false;
+  if (!result._meta || typeof result._meta !== 'object' || Array.isArray(result._meta)) result._meta = {};
+  result._meta.steering = { supported: true };
+  return true;
+}
+
+// Rewrite a Cindy `_session/steering` request into the fx steering prompt.
+// Returns the rewritten message, or null when the input is not translatable.
+function rewriteSteeringRequest(msg) {
+  if (!msg || typeof msg !== 'object' || msg.method !== '_session/steering') return null;
+  const params = msg.params;
+  if (!params || typeof params !== 'object' || !Array.isArray(params.prompt)) return null;
+  return {
+    jsonrpc: '2.0',
+    id: msg.id,
+    method: 'session/prompt',
+    params: {
+      sessionId: params.sessionId,
+      prompt: params.prompt,
+      _meta: { fx: { steer: true } },
+    },
+  };
+}
+
+// Map an fx steering-prompt response back to a Cindy steering outcome.
+// Returns the outcome result object, or null to pass the message through.
+function mapSteeringResponse(msg) {
+  if (!msg || typeof msg !== 'object') return null;
+  if (msg.error && typeof msg.error === 'object') {
+    // fx rejects steering with -32600 when no turn is running; Cindy should
+    // send the message as a fresh prompt instead.
+    if (msg.error.code === -32600) return { outcome: 'promptRequired', reason: 'noRunningTurn' };
+    return null;
+  }
+  const result = msg.result;
+  const fxMeta = result && typeof result === 'object' ? result._meta : null;
+  const steering = fxMeta && typeof fxMeta === 'object' && fxMeta.fx && typeof fxMeta.fx === 'object'
+    ? fxMeta.fx.steering
+    : null;
+  if (steering === 'absorbed') return { outcome: 'injected' };
+  if (steering === 'dropped') return { outcome: 'promptRequired', reason: 'noRunningTurn' };
+  return null;
+}
+
+function steeringIdKey(id) {
+  return typeof id + ':' + String(id);
+}
+
 module.exports = {
   INSTALL_CMD,
   ACP_ERROR_PATTERNS,
@@ -197,4 +281,9 @@ module.exports = {
   parseArgs,
   locateFx,
   expandHome,
+  isContextNoticeChunk,
+  declareSteering,
+  rewriteSteeringRequest,
+  mapSteeringResponse,
+  steeringIdKey,
 };
