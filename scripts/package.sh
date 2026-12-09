@@ -21,8 +21,13 @@ files = [
     'node/worker.cjs',
     'node/worker-lib.cjs',
     'README.md',
+    'README.zh-CN.md',
     'LICENSE',
-    'assets/icon.png',
+    'icon.png',
+    'locales/en.json',
+    'locales/zh-CN.json',
+    'locales/ja.json',
+    'locales/ko.json',
 ]
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
     for name in files:
