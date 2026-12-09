@@ -1,17 +1,27 @@
 {
   "schemaVersion": 3,
   "minCindyVersion": "0.1.155",
-  "id": "fx",
+  "id": "fx-acp",
   "name": "fx",
   "description": "Run Cindy tasks with the locally installed fx agent (ACP passthrough, uses your fx provider quota)",
   "whenToUse": "Use when Cindy tasks should run through the locally installed fx CLI (fx acp), spending fx provider quota (Vercel AI Gateway, Codex, Grok, Google, or a configured OpenAI-compatible connection) instead of Cindy AI credits; also for using fx models in coding tasks",
-  "version": "1.0.3",
-  "icon": "assets/icon.png",
+  "version": "1.1.0",
+  "releaseNotes": "Align with the official plugin standards: plugin id is now fx-acp, add zh-CN/ja/ko locales, run the brain resident, move the icon to the package root, and drop full host-environment inheritance (fx reads its ~/.fx profile; the binary is located via FX_PATH, PATH, or well-known install locations).",
+  "icon": "icon.png",
+  "locales": {
+    "en": "locales/en.json",
+    "zh-CN": "locales/zh-CN.json",
+    "ja": "locales/ja.json",
+    "ko": "locales/ko.json"
+  },
   "readme": {
-    "en": "README.md"
+    "en": "README.md",
+    "zh-CN": "README.zh-CN.md"
   },
   "kind": "chip",
   "entry": "main.js",
+  "launch": "resident",
+  "author": "isaced",
   "tools": [
     {
       "name": "node_echo",
@@ -37,8 +47,7 @@
     "idleTimeoutSeconds": 120,
     "entries": [
       "fx-acp.cjs"
-    ],
-    "inheritEnv": true
+    ]
   },
   "harnesses": [
     {
@@ -46,7 +55,21 @@
       "name": "fx",
       "description": "Runs the fx agent on this computer",
       "protocol": "acp",
-      "entry": "fx-acp.cjs"
+      "entry": "fx-acp.cjs",
+      "locales": {
+        "zh-CN": {
+          "name": "fx",
+          "description": "运行本机安装的 fx Agent"
+        },
+        "ja": {
+          "name": "fx",
+          "description": "このコンピューターにインストールされた fx エージェントを実行します。"
+        },
+        "ko": {
+          "name": "fx",
+          "description": "이 컴퓨터에 설치된 fx 에이전트를 실행합니다."
+        }
+      }
     }
   ],
   "settingsHtml": "settings.html"

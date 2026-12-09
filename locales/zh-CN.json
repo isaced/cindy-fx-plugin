@@ -1,0 +1,10 @@
+{
+  "name": "fx",
+  "description": "使用本机安装的 fx Agent 通过 ACP 执行 Cindy 任务，消耗你的 fx 供应商额度",
+  "whenToUse": "想让 Cindy 任务由本机安装的 fx CLI（fx acp）执行、消耗 fx 供应商额度（Vercel AI Gateway、Codex、Grok、Google 或自定义 OpenAI 兼容连接）而不是 Cindy AI 额度时使用；也用于在编码任务中使用 fx 的模型",
+  "tools": {
+    "node_echo": {
+      "description": "通过随包 Node 工作进程原样返回一段文字。"
+    }
+  }
+}

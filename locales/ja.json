@@ -1,0 +1,10 @@
+{
+  "name": "fx",
+  "description": "ローカルの fx エージェントを ACP 経由で実行し、Cindy タスクを Cindy AI クレジットではなく fx プロバイダーのクォータで処理します。",
+  "whenToUse": "Cindy のタスクをローカルにインストールされた fx CLI（fx acp）で実行し、Cindy AI クレジットではなく fx プロバイダーのクォータ（Vercel AI Gateway、Codex、Grok、Google、または設定済みの OpenAI 互換接続）を消費したい場合に使用します。コーディングタスクで fx のモデルを使う場合にも使用します。",
+  "tools": {
+    "node_echo": {
+      "description": "バンドルされた Node ワーカー経由でテキストをそのまま返します。"
+    }
+  }
+}
