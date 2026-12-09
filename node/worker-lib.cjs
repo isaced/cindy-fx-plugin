@@ -349,9 +349,36 @@ function mapUsageSnapshot(usage, nowMs) {
   };
 }
 
+// Reasoning-effort tiers Cindy understands. fx model catalogs may also list
+// "auto"/"none" etc.; those have no Cindy equivalent and are not published.
+const CINDY_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+function filterCindyEfforts(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const v of list) {
+    if (typeof v === 'string' && CINDY_EFFORTS.includes(v) && !out.includes(v)) out.push(v);
+  }
+  return out.slice(0, 16);
+}
+
+// Attach published efforts to probe models from an id -> efforts lookup
+// (typically built from `fx models ls --json`). Models without a mappable
+// effort list are returned unchanged (no effort selector in Cindy).
+function attachModelEfforts(models, effortsById) {
+  if (!Array.isArray(models)) return models;
+  return models.map((m) => {
+    const efforts = filterCindyEfforts(effortsById && effortsById[m && m.id]);
+    return efforts.length ? { ...m, efforts } : m;
+  });
+}
+
 module.exports = {
   DEFAULT_MODES,
   MAX_MODELS,
+  CINDY_EFFORTS,
+  filterCindyEfforts,
+  attachModelEfforts,
   clampText,
   locateFx,
   parseJsonObject,

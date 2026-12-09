@@ -27,6 +27,7 @@ const {
   mapStatusToDetectAccount,
   parseSessionNewResult,
   mapUsageSnapshot,
+  attachModelEfforts,
 } = require('./worker-lib.cjs');
 
 const FIND_TIMEOUT_MS = 10000;
@@ -277,6 +278,29 @@ function probeWithFx(located) {
 let probeCache = null;
 let probeInFlight = null;
 
+// Best-effort: attach Cindy-publishable reasoning efforts per model from
+// `fx models ls --json`. Any failure (timeout, shape drift, custom provider
+// without efforts) degrades to models without an effort selector.
+async function attachEffortsBestEffort(located, result) {
+  if (!result || !Array.isArray(result.models) || result.models.length === 0) return result;
+  try {
+    const res = await runCapture(located.fxPath, ['models', 'ls', '--json'], {
+      env: childEnv(),
+      timeoutMs: 10000,
+    });
+    const parsed = res && parseJsonObject(res.stdout);
+    const list = parsed && Array.isArray(parsed.models) ? parsed.models : null;
+    if (!list) return result;
+    const byId = {};
+    for (const m of list) {
+      if (m && typeof m.id === 'string' && Array.isArray(m.efforts)) byId[m.id] = m.efforts;
+    }
+    return { ...result, models: attachModelEfforts(result.models, byId) };
+  } catch {
+    return result;
+  }
+}
+
 function handleProbeModels() {
   if (probeCache && Date.now() - probeCache.at < PROBE_CACHE_TTL_MS) {
     return Promise.resolve(probeCache.result);
@@ -285,7 +309,8 @@ function handleProbeModels() {
   probeInFlight = (async () => {
     const located = locateFx();
     if (!located) return { models: [], modes: DEFAULT_MODES.slice(), notInstalled: true };
-    return probeWithFx(located);
+    const result = await probeWithFx(located);
+    return attachEffortsBestEffort(located, result);
   })().then((result) => {
     probeInFlight = null;
     if (result && result.notInstalled) {
