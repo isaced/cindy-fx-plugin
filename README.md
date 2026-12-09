@@ -29,7 +29,7 @@ This plugin is not affiliated with Vercel Labs or the fx project.
 The plugin implements no model logic. It does three things:
 
 1. **Engine discovery and state publishing** (`main.js`): on startup and on harness-refresh events, it detects the local fx binary, probes available models, and publishes engine state to Cindy via `PUT /harnesses`.
-2. **ACP byte-stream forwarding** (`fx-acp.cjs`): for each task it locates `fx`, spawns `fx acp`, and forwards the ACP JSON-RPC stream between stdin/stdout line by line. Lines pass through byte-identical, except error responses matching a known class, which get `error.data._meta.cindy` classification metadata injected. Exit sequencing drains stdout before exiting so the last message is not lost.
+2. **ACP byte-stream forwarding** (`fx-acp.cjs`): for each task it locates `fx`, spawns `fx acp`, and forwards the ACP JSON-RPC stream between stdin/stdout line by line. Lines pass through byte-identical, with three narrow adaptations: error responses matching a known class get `error.data._meta.cindy` classification metadata injected; Cindy's `_session/steering` (mid-turn steering) is translated to fx's steering prompt (`_meta.fx.steer`) and the response mapped back to a Cindy steering outcome, so in-task steering works; standalone `[context] ...` notice chunks (fx context-budget notices Cindy would otherwise show as stray assistant text) are dropped. Exit sequencing drains stdout before exiting so the last message is not lost.
 3. **Node worker** (`node/worker.cjs`): JSON-RPC handlers for `detect` (binary + version + sign-in state via `fx --version` / `fx status --json`), `probeModels` (a throwaway `fx acp` session whose `configOptions` model/mode lists are read back), `accountStatus`, `usage` (mapped from `fx usage --json`), and `echo`.
 
 ```
@@ -66,7 +66,7 @@ A mode change made in fx is saved to `~/.fx/settings.json` by fx itself, so it a
 
 ### Models
 
-Model probing reads fx's `session/new` `configOptions`. Cindy accepts at most 200 models in a published entry — publishing more rejects the whole entry — so the probe caps the list at 200 and keeps the session's current model first. (A default AI Gateway setup can advertise ~274 models in fx; the first 200 in fx's order are published.)
+Model probing reads fx's `session/new` `configOptions`. Cindy accepts at most 200 models in a published entry — publishing more rejects the whole entry — so the probe caps the list at 200 and keeps the session's current model first. (A default AI Gateway setup can advertise ~274 models in fx; the first 200 in fx's order are published.) Reasoning efforts are attached best-effort from `fx models ls --json`, filtered to Cindy's tiers (`minimal`…`max`); providers that report none (including most custom connections) simply get no effort selector.
 
 ### Usage
 
@@ -76,7 +76,8 @@ Usage is mapped from `fx usage --json` when fx reports something Cindy's snapsho
 
 - **Same-account remote workspaces are not supported.** `fx acp` has no option to disable fx's built-in tools, so fx would read/write files on *this* computer instead of the remote workspace. The harness therefore does not advertise `remoteWorkspace`, and the bridge fails closed (exit 1) if Cindy passes `--cindy-remote-workspace`.
 - **Cross-account guest workspaces are not supported** in v1: `--cindy-guest-workspace` also fails closed.
-- **ACP passthrough:** apart from error-classification injection (`usage-limit` / `auth-required` / `overloaded` in `error.data._meta.cindy`), messages are forwarded untouched, so anything `fx acp` itself does not support is likewise unsupported here. One `fx acp` connection serves one session at a time (an fx limitation), which matches one Cindy task per process.
+- **ACP passthrough:** apart from the adaptations in [How it works](#how-it-works) (error classification, steering translation, `[context]` notice filtering), messages are forwarded untouched, so anything `fx acp` itself does not support is likewise unsupported here. One `fx acp` connection serves one session at a time (an fx limitation), which matches one Cindy task per process.
+- **Chat-channel permission gates not declared:** the bridge does not declare Cindy's `permissionGate` capability, because fx executes its built-in tools internally and cannot honestly promise a host approval before every tool call. Ordinary direct tasks are unaffected; restricted chat-channel turns that require the gate report the engine as not supporting it.
 
 ## Development
 
